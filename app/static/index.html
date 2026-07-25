@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Pulse — URL Diagnostic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EEF1EF;
+    --paper-line: rgba(27,42,40,0.08);
+    --ink:#1B2A28;
+    --ink-soft:#4B5D5A;
+    --signal:#0F8B8D;
+    --warn:#C98A2C;
+    --fail:#B4432F;
+    --card:#F8F9F7;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    background-image:
+      linear-gradient(var(--paper-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+    min-height:100vh;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:56px 24px 40px;}
+  .eyebrow{
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:8px;height:8px;border-radius:50%;
+    background:var(--signal);
+    box-shadow:0 0 0 3px rgba(15,139,141,0.15);
+  }
+  h1{
+    font-family:'Space Mono',monospace;
+    font-weight:700;
+    font-size:clamp(34px, 6vw, 52px);
+    line-height:1.05;
+    letter-spacing:-0.01em;
+    margin:0 0 12px;
+  }
+  .sub{
+    color:var(--ink-soft);
+    font-size:16px;
+    line-height:1.5;
+    max-width:52ch;
+    margin:0 0 36px;
+  }
+
+  /* --- waveform --- */
+  .monitor{
+    background:var(--card);
+    border:1px solid var(--paper-line);
+    border-radius:var(--radius);
+    padding:20px 20px 0;
+  }
+  .monitor-label{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    display:flex;
+    justify-content:space-between;
+    margin-bottom:8px;
+  }
+  #wave-status{color:var(--signal); transition:color .3s ease;}
+  svg#wave{display:block;width:100%;height:110px;}
+  .wave-path{
+    fill:none;
+    stroke:var(--signal);
+    stroke-width:2;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    transition:stroke .35s ease;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .wave-path.drawing{
+      stroke-dasharray:1400;
+      stroke-dashoffset:1400;
+      animation:draw 1.4s ease-out forwards;
+    }
+    @keyframes draw{ to { stroke-dashoffset:0; } }
+  }
+
+  /* --- form --- */
+  form{
+    display:flex;
+    gap:0;
+    border-top:1px solid var(--paper-line);
+    margin-top:16px;
+  }
+  input[type=url]{
+    flex:1;
+    border:none;
+    background:transparent;
+    font-family:'Space Mono',monospace;
+    font-size:14px;
+    color:var(--ink);
+    padding:16px 4px;
+    outline:none;
+  }
+  input[type=url]::placeholder{color:#9AA6A3;}
+  button{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    padding:0 22px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  button:hover{background:var(--signal);}
+  button:disabled{background:#B7C0BD;cursor:default;}
+
+  /* --- report --- */
+  #report{margin-top:28px;}
+  .empty{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--ink-soft);
+    padding:18px 0;
+  }
+  .report-card{
+    background:var(--card);
+    border:1px solid var(--paper-line);
+    border-radius:var(--radius);
+    padding:20px;
+  }
+  .report-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:14px;
+    padding-bottom:14px;
+    border-bottom:1px solid var(--paper-line);
+  }
+  .report-url{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    word-break:break-all;
+  }
+  .badge{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    padding:3px 8px;
+    border-radius:2px;
+    background:rgba(15,139,141,0.12);
+    color:var(--signal);
+  }
+  .badge.cached{background:rgba(75,93,90,0.12);color:var(--ink-soft);}
+  .metrics{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(110px,1fr));
+    gap:14px;
+    margin-bottom:16px;
+  }
+  .metric-label{
+    font-family:'Space Mono',monospace;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  .metric-value{font-family:'Space Mono',monospace;font-size:20px;margin-top:2px;}
+  .checks{list-style:none;margin:0;padding:0;}
+  .checks li{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:9px 0;
+    border-top:1px solid var(--paper-line);
+    font-size:14px;
+  }
+  .checks li:first-child{border-top:none;}
+  .tick{
+    font-family:'Space Mono',monospace;
+    width:16px;flex:none;
+    font-weight:700;
+  }
+  .tick.pass{color:var(--signal);}
+  .tick.fail{color:var(--fail);}
+  .check-msg{color:var(--ink-soft);}
+  .err{
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--fail);
+    padding:14px 0;
+  }
+
+  footer{
+    margin-top:56px;
+    padding-top:20px;
+    border-top:1px solid var(--paper-line);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  footer a{color:var(--ink-soft);}
+  footer a:hover{color:var(--signal);}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="eyebrow">Live · Page Pulse API</div>
+    <h1>Run a URL through diagnostics.</h1>
+    <p class="sub">Enter any address. Page Pulse fetches it, times the response, and checks it against basic on-page standards — title, meta description, heading structure, and link counts.</p>
+
+    <div class="monitor">
+      <div class="monitor-label"><span>Signal</span><span id="wave-status">Resting</span></div>
+      <svg id="wave" viewBox="0 0 700 110" preserveAspectRatio="none">
+        <path id="wave-path" class="wave-path" d=""></path>
+      </svg>
+      <form id="audit-form">
+        <input type="url" id="url-input" placeholder="https://example.com" required>
+        <button type="submit" id="submit-btn">Run</button>
+      </form>
+    </div>
+
+    <div id="report">
+      <p class="empty">No signal yet — run an audit above.</p>
+    </div>
+
+    <footer>
+      <span>Built for <a href="https://digitalheroesco.com" target="_blank" rel="noopener">Digital Heroes Training Task</a></span>
+      <span><a href="/docs">API docs</a></span>
+    </footer>
+  </div>
+
+<script>
+const RESTING = "M0,55 L700,55";
+
+function spikePath(responseTimeMs, ok){
+  // Turn response time into a stylised ECG-like spike: faster = sharper, smaller;
+  // slower = wider, taller. Purely illustrative, not to scale.
+  const height = Math.min(45, 12 + responseTimeMs / 40);
+  const w = 700;
+  const mid = 55;
+  const spikeX = w * 0.42;
+  return `M0,${mid} L${spikeX-30},${mid} L${spikeX-14},${mid-height} L${spikeX},${mid+height*0.6} L${spikeX+14},${mid-height*0.3} L${spikeX+30},${mid} L${w},${mid}`;
+}
+
+function setWave(pathD, color, statusText, animate){
+  const path = document.getElementById('wave-path');
+  const status = document.getElementById('wave-status');
+  path.setAttribute('d', pathD);
+  path.style.stroke = color;
+  status.textContent = statusText;
+  status.style.color = color;
+  if(animate){
+    path.classList.remove('drawing');
+    void path.offsetWidth; // restart animation
+    path.classList.add('drawing');
+  }
+}
+
+// initial resting line, drawn in on load
+window.addEventListener('DOMContentLoaded', () => {
+  setWave(RESTING, 'var(--signal)'.replace('var(--signal)', getComputedStyle(document.documentElement).getPropertyValue('--signal')), 'Resting', true);
+});
+
+const form = document.getElementById('audit-form');
+const reportEl = document.getElementById('report');
+const btn = document.getElementById('submit-btn');
+const signalColor = getComputedStyle(document.documentElement).getPropertyValue('--signal').trim();
+const warnColor = getComputedStyle(document.documentElement).getPropertyValue('--warn').trim();
+const failColor = getComputedStyle(document.documentElement).getPropertyValue('--fail').trim();
+
+function renderChecks(checks){
+  return checks.map(c => `
+    <li>
+      <span class="tick ${c.passed ? 'pass' : 'fail'}">${c.passed ? 'OK' : 'X'}</span>
+      <span class="check-msg"><strong style="color:var(--ink)">${c.name.replace(/_/g,' ')}</strong> — ${c.message}</span>
+    </li>`).join('');
+}
+
+function renderResult(data){
+  const allPass = data.checks.every(c => c.passed);
+  reportEl.innerHTML = `
+    <div class="report-card">
+      <div class="report-head">
+        <span class="report-url">${data.url}</span>
+        <span class="badge ${data.cached ? 'cached' : ''}">${data.cached ? 'Cached result' : 'Fresh fetch'}</span>
+      </div>
+      <div class="metrics">
+        <div><div class="metric-label">Status</div><div class="metric-value">${data.status_code ?? '—'}</div></div>
+        <div><div class="metric-label">Response time</div><div class="metric-value">${data.response_time_ms ?? '—'}ms</div></div>
+        <div><div class="metric-label">Word count</div><div class="metric-value">${data.word_count ?? '—'}</div></div>
+        <div><div class="metric-label">Links (in/out)</div><div class="metric-value">${data.internal_links ?? '—'}/${data.external_links ?? '—'}</div></div>
+      </div>
+      <ul class="checks">${renderChecks(data.checks)}</ul>
+    </div>`;
+  setWave(spikePath(data.response_time_ms || 0, allPass), allPass ? signalColor : warnColor, allPass ? 'Clear' : 'Flagged', true);
+}
+
+function renderError(message){
+  reportEl.innerHTML = `<p class="err">Diagnostic failed — ${message}</p>`;
+  setWave(RESTING, failColor, 'No signal', true);
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const url = document.getElementById('url-input').value.trim();
+  btn.disabled = true;
+  btn.textContent = 'Reading…';
+  setWave(RESTING, warnColor, 'Reading…', false);
+  reportEl.innerHTML = `<p class="empty">Fetching and auditing…</p>`;
+
+  try{
+    const res = await fetch('/audit', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({url})
+    });
+    const data = await res.json();
+    if(res.ok){
+      renderResult(data);
+    } else if(res.status === 429){
+      renderError(`rate limit hit — try again shortly. (${data.error?.message || ''})`);
+    } else if(res.status === 502){
+      renderError(data.error?.message || 'target site unreachable.');
+    } else {
+      renderError(data.error?.message || data.detail?.[0]?.msg || 'invalid request.');
+    }
+  } catch(err){
+    renderError('could not reach the API. Try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run';
+  }
+});
+</script>
+</body>
+</html>
